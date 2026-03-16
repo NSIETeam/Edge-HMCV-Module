@@ -1,0 +1,128 @@
+# Edge-HMCV Sola少样本训练配置文件
+
+# 数据集配置
+dataset:
+  name: "WildBio-MMD"
+  path: "./data/WildBio-MMD"
+  modalities:
+    - "rgb"        # 可见光RGB
+    - "thermal"    # 热成像
+    - "audio"      # 环境音频
+  num_species: 50  # 物种数量
+  min_samples_per_species: 1  # 最少样本数（少样本场景）
+  
+# 模型配置
+model:
+  backbone: "MobileNetV2"
+  alpha: 0.75  # 宽度乘数（0.35-1.0）
+  input_size: [224, 224, 3]  # 输入尺寸
+  feature_dim: 64  # 特征维度（Edge-FA对齐后）
+  pretrained: true  # 使用ImageNet预训练
+  
+# Sola少样本训练配置
+sola:
+  freeze_backbone: true  # 冻结骨干网络
+  learning_rate: 0.0001
+  weight_decay: 0.0005
+  dropout: 0.05  # 轻量化正则化
+  batch_size: 16
+  num_episodes: 1000  # 元训练轮次
+  shots: [1, 5, 10]  # N-way K-shot设置
+  support_split: 0.7  # 支持集/查询集划分比例
+  
+# 训练配置
+training:
+  epochs: 50
+  early_stopping:
+    patience: 10
+    min_delta: 0.001
+  gradient_clip: 1.0
+  
+  optimizer:
+    type: "AdamW"
+    betas: [0.9, 0.999]
+    
+  scheduler:
+    type: "CosineAnnealingLR"
+    T_max: 50
+  
+  mixed_precision: true  # 混合精度训练
+  amp_level: "O1"
+  
+# 模型量化配置
+quantization:
+  enable: true
+  channel_pruning_ratio: 0.5  # 50%通道剪枝
+  quant_aware_training: false  # 训练后量化
+  target_precision: "int8"
+  
+# Edge-CKMeans聚类配置
+clustering:
+  num_clusters: 50
+  weighted: true  # 置信度加权
+  max_iterations: 20
+  confidence_threshold: 0.5
+  init_percent: 0.1  # 初始化采样10%高置信度样本
+  
+# 多模态融合配置
+fusion:
+  method: "confidence_weighted"
+  modal_weights:
+    rgb: 0.4
+    thermal: 0.35
+    audio: 0.25
+  view_weights:
+    rgb: [0.4, 0.3, 0.3]  # 三视角权重
+    thermal: [0.4, 0.3, 0.3]
+    audio: [0.4, 0.3, 0.3]
+  
+# Edge-SAD场景自适应配置
+scene_adaptation:
+  enable: true
+  scenarios:
+    - "daylight"
+    - "cloudy"
+    - "night"
+    - "noisy"
+    - "low_temp_diff"
+  thresholds:
+    rgb_brightness: [80, 120, 160]  # 亮度阈值
+    thermal_temp_diff: [5, 10, 15]  # 温差阈值
+    audio_snr: [10, 20, 30]  # 信噪比阈值
+  
+# Edge-DEM动态能耗管理配置
+energy_management:
+  enable: true
+  modes:
+    high_performance:
+      modalities: ["rgb", "thermal", "audio"]
+      views_per_modality: 3
+      clustering_iterations: 20
+      target_fps: 30
+    low_power:
+      modalities: ["thermal"]  # 仅热成像
+      views_per_modality: 1
+      clustering_iterations: 5
+      target_fps: 5
+  significance_threshold: 0.3
+  
+# 检查点配置
+checkpointing:
+  save_best_only: true
+  monitor: "f1_macro"  # 监控指标
+  save_last: true
+  save_frequency: 5
+  
+# 日志配置
+logging:
+  level: "INFO"
+  save_dir: "./logs"
+  tensorboard: true
+  tensorboard_dir: "./runs"
+  
+# 3D建模配置
+modeling_3d:
+  enable: true
+  method: "multiview_sfm"
+  num_views: 3
+  fusion_weight: 0.3

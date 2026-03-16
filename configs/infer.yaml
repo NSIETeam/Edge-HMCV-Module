@@ -1,0 +1,97 @@
+# Edge-HMCV 推理配置文件
+
+# 模型配置
+model:
+  path: "./models/edge_hmcv_sola.pth"
+  format: "pytorch"  # pytorch, onnx, tflite, tensorrt
+  device: "cuda"  # cuda, cpu
+  precision: "float32"  # float32, float16, int8
+
+# 输入配置
+input:
+  rgb_size: [224, 224]
+  thermal_size: [224, 224]
+  audio_sample_rate: 16000
+  audio_duration: 1.0  # seconds
+  batch_size: 1
+
+# 模态配置
+modalities:
+  rgb:
+    enabled: true
+    views: ["clahe", "clahe_canny", "msrcr"]
+    weight: 0.5
+  thermal:
+    enabled: true
+    views: ["clahe", "sobel_binary", "gamma"]
+    weight: 0.3
+  audio:
+    enabled: true
+    views: ["stft", "mfcc", "wiener"]
+    weight: 0.2
+
+# Edge-SAD配置
+edge_sad:
+  enabled: true
+  rgb_thresholds:
+    bright: 150
+    normal: [50, 150]
+    dark: 50
+  thermal_thresholds:
+    high_delta: 10
+    normal_delta: [3, 10]
+    low_delta: 3
+  audio_thresholds:
+    high_snr: 20
+    normal_snr: [10, 20]
+    low_snr: 10
+
+# Edge-DEM配置
+edge_dem:
+  enabled: true
+  high_performance_mode:
+    modalities: ["rgb", "thermal", "audio"]
+    views_per_modality: 3
+    clustering_iterations: 20
+    target_fps: 30
+  low_power_mode:
+    modalities: ["rgb"]  # 只使用RGB
+    views_per_modality: 1
+    clustering_iterations: 5
+    target_fps: 5
+  thresholds:
+    edge_density: 0.3
+    thermal_ratio: 0.4
+    audio_ratio: 0.5
+
+# 推理配置
+inference:
+  mode: "auto"  # auto, high_performance, low_power
+  confidence_threshold: 0.5
+  top_k: 5
+  enable_3d: false
+  output_format: "json"  # json, csv, txt
+
+# 输出配置
+output:
+  save_predictions: true
+  save_confidences: true
+  save_mode: true
+  save_latency: true
+  save_energy: true
+  visualize: false
+
+# 性能配置
+performance:
+  enable_profiling: true
+  warmup_runs: 3
+  measure_fps: true
+  measure_latency: true
+  measure_memory: true
+  measure_power: false  # 需要硬件支持
+
+# 日志配置
+logging:
+  level: "INFO"
+  save_to_file: true
+  log_dir: "./logs"
